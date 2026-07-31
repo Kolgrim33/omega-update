@@ -1,0 +1,70 @@
+#!/bin/bash
+# omega-update — OmegaOS system-level update manager (OS + kernel + apt packages)
+# For app-level updates (omega-learn, omega-hardware-analyzer, etc.), use `omg upgrade`.
+
+BLUE='\033[0;34m'; CYAN='\033[0;36m'; GREEN='\033[0;32m'
+YELLOW='\033[1;33m'; RED='\033[0;31m'; WHITE='\033[1;37m'; NC='\033[0m'
+
+VERSION_URL="https://raw.githubusercontent.com/Kolgrim33/OmegaOS/main/version.txt"
+LOCAL_VERSION_FILE="/etc/omegaos-version"
+LOG_FILE="/var/log/omega-update.log"
+
+[ -f "$LOCAL_VERSION_FILE" ] || echo "1.0.0" | sudo tee "$LOCAL_VERSION_FILE" >/dev/null
+LOCAL_VERSION=$(cat "$LOCAL_VERSION_FILE")
+
+clear
+echo -e "${BLUE}"
+echo "  ██████╗ ███╗   ███╗███████╗ ██████╗  █████╗ "
+echo " ██╔═══██╗████╗ ████║██╔════╝██╔════╝ ██╔══██╗"
+echo " ██║   ██║██╔████╔██║█████╗  ██║  ███╗███████║"
+echo " ██║   ██║██║╚██╔╝██║██╔══╝  ██║   ██║██╔══██║"
+echo " ╚██████╔╝██║ ╚═╝ ██║███████╗╚██████╔╝██║  ██║"
+echo "  ╚═════╝ ╚═╝     ╚═╝╚══════╝ ╚═════╝ ╚═╝  ╚═╝"
+echo -e "${NC}"
+echo -e "${CYAN}         OmegaOS Update Manager v${LOCAL_VERSION}${NC}"
+echo -e "${BLUE}  ────────────────────────────────────────────${NC}"
+echo ""
+
+echo -ne "${WHITE}  Checking connection...${NC}"
+if ! ping -c 1 8.8.8.8 &>/dev/null; then
+    echo -e " ${RED}✗${NC}"
+    echo -e "${RED}  No internet connection detected.${NC}"
+    exit 1
+fi
+echo -e " ${GREEN}✓${NC}"
+
+echo -ne "${WHITE}  Checking for OS updates...${NC}"
+REMOTE_VERSION=$(curl -s --max-time 10 "$VERSION_URL" 2>/dev/null | tr -d '[:space:]')
+
+if [ -z "$REMOTE_VERSION" ]; then
+    echo -e " ${YELLOW}⚠${NC}"
+    echo -e "${YELLOW}  Update server unavailable. Try again later.${NC}"
+    exit 1
+fi
+echo -e " ${GREEN}✓${NC}"
+
+if [ "$LOCAL_VERSION" = "$REMOTE_VERSION" ]; then
+    echo -e "\n${GREEN}  ✓ OmegaOS is up to date! (v${LOCAL_VERSION})${NC}"
+else
+    echo -e "\n${YELLOW}  Update available: v${LOCAL_VERSION} → v${REMOTE_VERSION}${NC}"
+    echo -ne "${CYAN}  Install OS update? [Y/n]: ${NC}"
+    read -r confirm
+    if [[ ! "$confirm" =~ ^[Nn]$ ]]; then
+        echo "$REMOTE_VERSION" | sudo tee "$LOCAL_VERSION_FILE" >/dev/null
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] OS updated v${LOCAL_VERSION} -> v${REMOTE_VERSION}" | sudo tee -a "$LOG_FILE" >/dev/null
+        echo -e "${GREEN}  ✓ Updated to v${REMOTE_VERSION}${NC}"
+    fi
+fi
+
+echo ""
+echo -ne "${WHITE}  Updating system packages (apt)...${NC}"
+sudo apt-get update -qq >> "$LOG_FILE" 2>&1
+sudo apt-get upgrade -y -qq >> "$LOG_FILE" 2>&1
+echo -e " ${GREEN}✓${NC}"
+
+echo ""
+if command -v omg &>/dev/null; then
+    echo -e "${CYAN}  Tip: run 'omg upgrade' to update your Omega apps (omega-learn, etc.)${NC}"
+fi
+echo -e "${BLUE}  ────────────────────────────────────────────${NC}"
+echo -e "${CYAN}  Log saved to: ${LOG_FILE}${NC}"

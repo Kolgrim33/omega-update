@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=OmegaOS Update
+Comment=Check for and install OmegaOS updates
+Exec=bash -c "pkexec omega-update; bash"
+Icon=system-software-update
+Type=Application
+Categories=System;
+Terminal=true
+StartupNotify=true
